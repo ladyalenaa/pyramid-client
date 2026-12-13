@@ -98,14 +98,19 @@ var NM_Z={1:'Драма квин',2:'Паникёр',3:'Кидала',4:'Нул�
 
 var LM={};
 'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ'.split('').forEach(function(c,i){LM[c]=i+1;LM[c.toLowerCase()]=i+1;});
-function sumStr(s){var r=0;for(var i=0;i<s.length;i++)r+=LM[s[i]]||0;while(r>42)r-=42;return Math.max(1,r);}
-function calcBase(dd,mm,yyyy,city,name){
+function sumStr(s){var r=0;for(var i=0;i<s.length;i++)r+=LM[s[i]]||0;return r;}
+function calcBase(dd,mm,yyyy,city,nameStr,surnameStr){
   var ds=String(dd)+String(mm)+String(yyyy),sd=0;
   ds.split('').forEach(function(d){sd+=+d;});
-  var base=sd+sumStr(city.replace(/[^а-яёА-ЯЁ]/g,''))+sumStr(name.replace(/[^а-яёА-ЯЁ]/g,''));
-  while(base>42)base-=42;if(base<1)base=1;return base;
+  var sc=sumStr((city||'').replace(/[^а-яёА-ЯЁ]/g,''));
+  var base=sd+sc;
+  while(base>42)base-=42;if(base<1)base=1;
+  var fullName=(nameStr||'')+(surnameStr||'');
+  var sd_val=sumStr(fullName.replace(/[^а-яёА-ЯЁ]/g,''));
+  var shift=sd_val%42;if(shift===0)shift=42;
+  return{base:base,shift:shift,sd:sd,sc:sc};
 }
-function cellVal(base,n){var v=(base*n)%42;return v===0?42:v;}
+function cellVal(base,n,shift){var v=(base*n+(shift||0))%42;return v===0?42:v;}
 var EN=[{r:[1,7],la:'Сон',co:'#c42020',de:'Блок, страх, низкая энергия'},{r:[8,14],la:'Пробуждение',co:'#c05010',de:'Начало движения'},{r:[15,21],la:'Активность',co:'#b88008',de:'Трансформация'},{r:[22,28],la:'Сила',co:'#1e6e0e',de:'Уверенность'},{r:[29,35],la:'Гармония',co:'#1040a8',de:'Почти суть'},{r:[36,42],la:'Суть',co:'#5820a8',de:'Максимальная проявленность'}];
 function ge(v){return EN.find(function(e){return v>=e.r[0]&&v<=e.r[1];})||EN[0];}
 var BANDS=[7,14,21,28,35,42];
@@ -229,9 +234,11 @@ function renderCard(vals,base,dd,mm,yyyy,city,name,useZ){
   h+='<p class="sect">Годовой прогноз</p><div style="font-size:12px;color:#a896bc;margin-bottom:10px">Сейчас вам <b style="color:#7d5fa0">'+ageNow+' лет</b></div><div class="pg">';
   [cy,cy+1,cy+2,cy+3].forEach(function(yr){var cN=pY(base,yyyy,mm,dd,yr),cV=vals[cN],yEn=ge(cV),age=calcAge(yyyy,mm,dd,yr,6);h+='<div class="pb"><div class="pt">'+yr+' ('+age+' лет)</div><div class="pv" style="color:'+yEn.co+'">яч.№'+cN+' / '+cV+'</div><div class="pd">'+NMx[cN]+'<br><span style="color:'+yEn.co+'">'+yEn.la+' — '+yEn.de+'</span></div></div>';});
   h+='</div>';
-  h+='<p class="sect">Месячный прогноз — '+cy+'</p><div class="mg">';
-  for(var mo=1;mo<=12;mo++){var cN=pM(base,yyyy,mm,dd,cy,mo),cV=vals[cN],mEn=ge(cV),isCur=(mo===cm);h+='<div class="mb'+(isCur?' cur':'')+'\" style=\"background:'+mEn.co+'22;border-color:'+mEn.co+(isCur?';border-width:2px':'')+'\"><div class=\"mn\" style=\"color:'+mEn.co+'\">'+MO[mo-1]+'</div><div style=\"font-size:12px;font-weight:700;color:#7a6490\">яч.'+cN+'</div><div style=\"font-size:16px;font-weight:800;color:'+mEn.co+'\">'+cV+'</div><div style=\"font-size:9px;color:#7a6490;line-height:1.2;margin-top:1px\">'+NMx[cN]+'</div><div style=\"font-size:10px;color:'+mEn.co+'\">'+mEn.la+'</div></div>';}
-  h+='</div>';
+  [2027,2028].forEach(function(mYr){
+    h+='<p class="sect">Месячный прогноз — '+mYr+'</p><div class="mg">';
+    for(var mo=1;mo<=12;mo++){var cN=pM(base,yyyy,mm,dd,mYr,mo),cV=vals[cN],mEn=ge(cV),isCur=(mYr===cy&&mo===cm);h+='<div class="mb'+(isCur?' cur':'')+'\" style=\"background:'+mEn.co+'22;border-color:'+mEn.co+(isCur?';border-width:2px':'')+'\"><div class=\"mn\" style=\"color:'+mEn.co+'\">'+MO[mo-1]+'</div><div style=\"font-size:12px;font-weight:700;color:#7a6490\">яч.'+cN+'</div><div style=\"font-size:16px;font-weight:800;color:'+mEn.co+'\">'+cV+'</div><div style=\"font-size:9px;color:#7a6490;line-height:1.2;margin-top:1px\">'+NMx[cN]+'</div><div style=\"font-size:10px;color:'+mEn.co+'\">'+mEn.la+'</div></div>';}
+    h+='</div>';
+  });
   h+='<div class="footer-note">Карта создана с любовью 💜<br>Леди Алёна · Авторская система самопознания «Пирамида 42»</div>';
   return h;
 }
@@ -239,12 +246,15 @@ function renderCard(vals,base,dd,mm,yyyy,city,name,useZ){
 function render(data){
   var useZ=data.type==='zumer';
   var NMx=useZ?NM_Z:NM;
-  var dd=data.dd,mm=data.mm,yyyy=data.yyyy,city=data.city||'',name=data.name||'';
-  var base=calcBase(dd,mm,yyyy,city,name);
-  var vals={};for(var n=1;n<=42;n++)vals[n]=cellVal(base,n);
+  var dd=data.dd,mm=data.mm,yyyy=data.yyyy,city=data.city||'',name=data.name||'',surname=data.surname||'';
+  var B=calcBase(dd,mm,yyyy,city,name,surname);
+  var base=(typeof data.base==='number'&&data.base>=1&&data.base<=42)?data.base:B.base;
+  var shift=(typeof data.shift==='number'&&data.shift>=1&&data.shift<=42)?data.shift:B.shift;
+  var vals={};for(var n=1;n<=42;n++)vals[n]=cellVal(base,n,shift);
   var typeLabel=useZ?'🔥 Зумерская карта':'Карта';
-  document.getElementById('clientName').textContent=typeLabel+' для: '+name+' · '+String(dd).padStart(2,'0')+'.'+String(mm).padStart(2,'0')+'.'+yyyy;
-  document.title='Пирамида 42 — '+name;
+  var fullDisplay=surname?(name+' '+surname):name;
+  document.getElementById('clientName').textContent=typeLabel+' для: '+fullDisplay+' · '+String(dd).padStart(2,'0')+'.'+String(mm).padStart(2,'0')+'.'+yyyy;
+  document.title='Пирамида 42 — '+fullDisplay;
   document.getElementById('main').innerHTML=renderCard(vals,base,dd,mm,yyyy,city,name,useZ);
   buildPyr(vals,base,document.getElementById('pyrEl'),useZ);
 }
