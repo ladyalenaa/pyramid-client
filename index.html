@@ -62,8 +62,17 @@ h1{text-align:center;font-size:clamp(20px,5vw,28px);font-weight:700;color:#7d5fa
 .pdf-btn{padding:12px 28px;background:linear-gradient(135deg,#F172A1,#7d5fa0);color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:600;cursor:pointer;box-shadow:0 3px 12px rgba(125,95,160,.3)}
 .pdf-btn:hover{box-shadow:0 5px 18px rgba(125,95,160,.45);transform:translateY(-1px)}
 .footer-note{text-align:center;margin-top:30px;padding:16px;background:#ede6f2;border-radius:12px;font-size:13px;color:#7a6490;border:1px solid #d5c8e4}
+.mf-ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
+.mf-step{display:inline-flex;align-items:center;gap:4px;background:#ede6f2;border:1px solid #d5c8e4;border-radius:9px;padding:3px}
+.mf-btn{background:#fff;color:#7d5fa0;border:1px solid #d5c8e4;border-radius:7px;padding:5px 10px;font-size:13px;font-weight:700;cursor:pointer;transition:.15s}
+.mf-btn:hover{background:#e4daf0;border-color:#9b7ebd}
+.mf-inp{width:78px;text-align:center;font-size:14px;font-weight:700;color:#3d2b55;background:#fff;border:1px solid #d5c8e4;border-radius:7px;padding:5px 6px;outline:none}
+.mf-inp:focus{border-color:#F172A1;box-shadow:0 0 0 2px rgba(241,114,161,.2)}
+.mf-q{background:#ede6f2;color:#7d5fa0;border:1px solid #d5c8e4;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer;transition:.15s}
+.mf-q:hover{background:#e4daf0}
+.mf-q.on{background:linear-gradient(135deg,#F172A1,#7d5fa0);color:#fff;border-color:transparent}
 @media(max-width:600px){.grid2,.grid3,.pg{grid-template-columns:1fr}.mg{grid-template-columns:repeat(3,1fr)}.diag-bar .db-name{width:80px;font-size:11px}body{padding:12px 10px 40px}.pyr{min-width:340px}}
-@media print{.pdf-bar,.tp{display:none!important}body{background:#fff;padding:10px}.pw{background:#f5f0fa}.app{max-width:100%}.grid2,.grid3,.pg,.mg{break-inside:avoid}div[style*="max-height"]{max-height:none!important;overflow:visible!important}}
+@media print{.pdf-bar,.tp,.mf-ctrl{display:none!important}body{background:#fff;padding:10px}.pw{background:#f5f0fa}.app{max-width:100%}.grid2,.grid3,.pg,.mg{break-inside:avoid}div[style*="max-height"]{max-height:none!important;overflow:visible!important}}
 </style>
 </head>
 <body>
@@ -120,6 +129,48 @@ function gl(v,t){return TBLS[t][bi(v)];}
 function calcAge(yyyy,mm,dd,yr,curMo){var age=yr-yyyy;if(curMo<mm||(curMo===mm&&new Date().getDate()<dd))age--;return Math.max(0,age);}
 function pY(base,yyyy,mm,dd,yr){var age=calcAge(yyyy,mm,dd,yr,new Date().getMonth()+1);var v=base+age-42;while(v>42)v-=42;if(v<1)v=1;return v;}
 function pM(base,yyyy,mm,dd,yr,mo){var age=calcAge(yyyy,mm,dd,yr,mo);var v=base+age+mo-42;while(v>42)v-=42;if(v<1)v=1;return v;}
+
+var MF_HANDLERS={};
+function renderMFBlock(key,titlePrefix,initYr,buildGrid){
+  MF_HANDLERS[key]={prefix:titlePrefix,build:buildGrid};
+  return '<p class="sect" id="mf_title_'+key+'">'+titlePrefix+' — '+initYr+'</p>'
+    +'<div class="mf-ctrl">'
+    +'<div class="mf-step">'
+    +'<button type="button" class="mf-btn" onclick="stepMF(\''+key+'\',-1)" aria-label="Предыдущий год">◀</button>'
+    +'<input type="number" class="mf-inp" id="mf_yr_'+key+'" value="'+initYr+'" min="1900" max="2200" oninput="onMFInput(\''+key+'\',this.value)" onchange="setMFYear(\''+key+'\',this.value)">'
+    +'<button type="button" class="mf-btn" onclick="stepMF(\''+key+'\',1)" aria-label="Следующий год">▶</button>'
+    +'</div>'
+    +'<button type="button" class="mf-q'+(initYr===2027?' on':'')+'" id="mf_q_'+key+'_2027" onclick="setMFYear(\''+key+'\',2027)">2027</button>'
+    +'<button type="button" class="mf-q'+(initYr===2028?' on':'')+'" id="mf_q_'+key+'_2028" onclick="setMFYear(\''+key+'\',2028)">2028</button>'
+    +'</div>'
+    +'<div class="mg" id="mf_grid_'+key+'">'+buildGrid(initYr)+'</div>';
+}
+function updateMFUI(key,yr){
+  var h=MF_HANDLERS[key];if(!h)return;
+  var t=document.getElementById('mf_title_'+key);if(t)t.textContent=h.prefix+' — '+yr;
+  var g=document.getElementById('mf_grid_'+key);if(g)g.innerHTML=h.build(yr);
+  [2027,2028].forEach(function(qy){
+    var b=document.getElementById('mf_q_'+key+'_'+qy);
+    if(b)b.className='mf-q'+(yr===qy?' on':'');
+  });
+}
+function onMFInput(key,val){
+  if(String(val).trim().length!==4)return;
+  var yr=parseInt(val,10);
+  if(!isNaN(yr)&&yr>=1000&&yr<=9999)updateMFUI(key,yr);
+}
+function setMFYear(key,val){
+  var yr=parseInt(val,10);
+  if(isNaN(yr)||yr<1000||yr>9999)yr=2027;
+  var inp=document.getElementById('mf_yr_'+key);if(inp)inp.value=yr;
+  updateMFUI(key,yr);
+}
+function stepMF(key,delta){
+  var inp=document.getElementById('mf_yr_'+key);
+  var cur=inp?parseInt(inp.value,10):2027;
+  if(isNaN(cur))cur=2027;
+  setMFYear(key,cur+delta);
+}
 
 function addTip(cell,n,v,useZ){
   var names=useZ?NM_Z:NM;
@@ -234,10 +285,10 @@ function renderCard(vals,base,dd,mm,yyyy,city,name,useZ){
   h+='<p class="sect">Годовой прогноз</p><div style="font-size:12px;color:#a896bc;margin-bottom:10px">Сейчас вам <b style="color:#7d5fa0">'+ageNow+' лет</b></div><div class="pg">';
   [cy,cy+1,cy+2,cy+3].forEach(function(yr){var cN=pY(base,yyyy,mm,dd,yr),cV=vals[cN],yEn=ge(cV),age=calcAge(yyyy,mm,dd,yr,6);h+='<div class="pb"><div class="pt">'+yr+' ('+age+' лет)</div><div class="pv" style="color:'+yEn.co+'">яч.№'+cN+' / '+cV+'</div><div class="pd">'+NMx[cN]+'<br><span style="color:'+yEn.co+'">'+yEn.la+' — '+yEn.de+'</span></div></div>';});
   h+='</div>';
-  [2027,2028].forEach(function(mYr){
-    h+='<p class="sect">Месячный прогноз — '+mYr+'</p><div class="mg">';
-    for(var mo=1;mo<=12;mo++){var cN=pM(base,yyyy,mm,dd,mYr,mo),cV=vals[cN],mEn=ge(cV),isCur=(mYr===cy&&mo===cm);h+='<div class="mb'+(isCur?' cur':'')+'\" style=\"background:'+mEn.co+'22;border-color:'+mEn.co+(isCur?';border-width:2px':'')+'\"><div class=\"mn\" style=\"color:'+mEn.co+'\">'+MO[mo-1]+'</div><div style=\"font-size:12px;font-weight:700;color:#7a6490\">яч.'+cN+'</div><div style=\"font-size:16px;font-weight:800;color:'+mEn.co+'\">'+cV+'</div><div style=\"font-size:9px;color:#7a6490;line-height:1.2;margin-top:1px\">'+NMx[cN]+'</div><div style=\"font-size:10px;color:'+mEn.co+'\">'+mEn.la+'</div></div>';}
-    h+='</div>';
+  h+=renderMFBlock('cl','Месячный прогноз',2027,function(mYr){
+    var mh='';
+    for(var mo=1;mo<=12;mo++){var cN=pM(base,yyyy,mm,dd,mYr,mo),cV=vals[cN],mEn=ge(cV),isCur=(mYr===cy&&mo===cm);mh+='<div class="mb'+(isCur?' cur':'')+'\" style=\"background:'+mEn.co+'22;border-color:'+mEn.co+(isCur?';border-width:2px':'')+'\"><div class=\"mn\" style=\"color:'+mEn.co+'\">'+MO[mo-1]+'</div><div style=\"font-size:12px;font-weight:700;color:#7a6490\">яч.'+cN+'</div><div style=\"font-size:16px;font-weight:800;color:'+mEn.co+'\">'+cV+'</div><div style=\"font-size:9px;color:#7a6490;line-height:1.2;margin-top:1px\">'+NMx[cN]+'</div><div style=\"font-size:10px;color:'+mEn.co+'\">'+mEn.la+'</div></div>';}
+    return mh;
   });
   h+='<div class="footer-note">Карта создана с любовью 💜<br>Леди Алёна · Авторская система самопознания «Пирамида 42»</div>';
   return h;
